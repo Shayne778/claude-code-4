@@ -1,13 +1,24 @@
-import Database from 'better-sqlite3';
+import fs from 'fs';
 import path from 'path';
+import type { Task, Tag } from '../types';
 
-const DB_PATH = path.resolve(process.cwd(), 'tasks.db');
+const DB_PATH = path.resolve(process.cwd(), 'tasks.json');
 
-// Singleton — one connection shared across the process
-const db = new Database(DB_PATH);
+export interface DbSchema {
+  tasks: Omit<Task, 'tags'>[];
+  tags: Tag[];
+  taskTags: { taskId: string; tagId: string }[];
+}
 
-// WAL mode: concurrent reads don't block writes
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+function load(): DbSchema {
+  if (!fs.existsSync(DB_PATH)) {
+    return { tasks: [], tags: [], taskTags: [] };
+  }
+  return JSON.parse(fs.readFileSync(DB_PATH, 'utf8')) as DbSchema;
+}
 
-export default db;
+function save(data: DbSchema): void {
+  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
+}
+
+export const store = { load, save };
